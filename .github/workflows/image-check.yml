@@ -1,0 +1,56 @@
+name: Image check
+
+# Pulls the published image without logging in, the way a new user would,
+# starts it with the README command and renders a short through the REST API.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to check
+        default: latest
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: pull without logging in
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${{ inputs.tag || 'latest' }}"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker logout ghcr.io || true
+          docker pull "$image"
+          docker image inspect "$image" --format '{{.Os}}/{{.Architecture}} {{.Size}} bytes'
+      - name: start it like the README does
+        run: |
+          docker run -d --name shortmill -p 3123:3123 "$IMAGE"
+          for i in $(seq 1 90); do curl -fsS localhost:3123/health && break; sleep 1; done
+          curl -fsS localhost:3123/health
+      - name: render a short through the REST API
+        run: |
+          id=$(curl -fsS -X POST localhost:3123/api/short-video -H 'content-type: application/json' \
+            -d '{"scenes":[{"text":"Hello from the published image.","searchTerms":["sky"]},{"text":"Olá da imagem publicada, em português."}],"config":{"voice":"af_heart","music":"chill","paddingBack":800}}' \
+            | jq -r .videoId)
+          echo "video $id"
+          for i in $(seq 1 300); do
+            status=$(curl -fsS localhost:3123/api/short-video/$id/status | jq -r .status)
+            [ "$status" != "processing" ] && break
+            sleep 1
+          done
+          curl -fsS localhost:3123/api/short-video/$id/status
+          [ "$status" = "ready" ]
+          docker exec shortmill ffprobe -v error -show_entries format=duration -of csv=p=0 /data/videos/$id.mp4
+      - name: container logs
+        if: always()
+        run: docker logs shortmill
