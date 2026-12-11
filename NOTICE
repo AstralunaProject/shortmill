@@ -1,0 +1,26 @@
+shortmill
+Copyright (c) 2026 Overwind
+
+This product includes software derived from the following projects:
+
+short-video-maker (https://github.com/gyoridavid/short-video-maker)
+  Copyright (c) 2025 David Gyori. MIT License.
+  Used for: request/response shapes, caption paging (src/captions/pages.ts),
+  the music catalogue manifest (src/music/tracks.ts).
+
+kokoro-js (https://github.com/hexgrad/kokoro/tree/main/kokoro.js)
+  Apache License 2.0.
+  Used for: the English text normalisation and phonemizer wrapper, ported
+  and modified in src/tts/phonemize.ts.
+
+misaki (https://github.com/hexgrad/misaki)
+  Apache License 2.0.
+  Used for: the espeak-ng to Kokoro phoneme table in src/tts/espeak.ts.
+
+Barlow (https://github.com/jpt/barlow)
+  Copyright 2017 The Barlow Project Authors. SIL Open Font License 1.1
+  (assets/fonts/OFL.txt). Bundled unmodified in assets/fonts.
+
+ffmpeg and espeak-ng are run as separate programs and are not part of this
+software. They are licensed under the LGPL/GPL; the Docker image installs the
+Debian packages of both.

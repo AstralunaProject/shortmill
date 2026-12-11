@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shortmill</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2f6bff; --border: #8884; --muted: #888; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 1100px; margin-inline: auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  fieldset { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin: 0 0 14px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+  textarea, input, select { width: 100%; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: transparent; }
+  textarea { min-height: 70px; resize: vertical; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; cursor: pointer; }
+  button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .scene { border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 10px; }
+  .scene:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+  .videos { display: flex; flex-direction: column; gap: 10px; }
+  .video { border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .video video { width: 100%; max-height: 420px; border-radius: 6px; background: #000; margin-top: 8px; }
+  .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .status-failed { color: #e5484d; } .status-ready { color: #30a46c; }
+  progress { width: 100%; }
+  code { font-size: 12px; }
+  #error { color: #e5484d; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>shortmill</h1>
+<p class="sub">Text in, captioned short video out. The same API and MCP tools as short-video-maker: <code>POST /api/short-video</code>, <code>/mcp</code>, <code>/mcp/sse</code>.</p>
+<div class="grid">
+  <form id="form">
+    <fieldset>
+      <legend>Scenes</legend>
+      <div id="scenes"></div>
+      <p><button type="button" id="add">Add scene</button></p>
+    </fieldset>
+    <fieldset>
+      <legend>Settings</legend>
+      <div class="row">
+        <div><label for="voice">Voice</label><select id="voice"></select></div>
+        <div><label for="music">Music</label><select id="music"><option value="">any</option></select></div>
+        <div><label for="musicVolume">Music volume</label><select id="musicVolume"><option>high</option><option>medium</option><option selected>low</option><option>muted</option></select></div>
+        <div><label for="orientation">Orientation</label><select id="orientation"><option>portrait</option><option>landscape</option></select></div>
+        <div><label for="captionPosition">Captions</label><select id="captionPosition"><option>center</option><option>bottom</option><option>top</option></select></div>
+        <div><label for="color">Highlight</label><input id="color" type="color" value="#2f6bff"></div>
+        <div><label for="speed">Speed</label><input id="speed" type="number" min="0.5" max="2" step="0.05" value="1"></div>
+        <div><label for="padding">End padding (ms)</label><input id="padding" type="number" min="0" step="100" value="1500"></div>
+      </div>
+    </fieldset>
+    <p><button class="primary" type="submit">Create video</button></p>
+    <p id="error"></p>
+  </form>
+  <section>
+    <h2 style="font-size:17px;margin:0 0 10px">Videos</h2>
+    <div class="videos" id="videos"></div>
+  </section>
+</div>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const key = new URLSearchParams(location.search).get("key");
+const headers = key ? { Authorization: `Bearer ${key}` } : {};
+const api = (path, opts = {}) => fetch(path, { ...opts, headers: { ...headers, ...(opts.headers || {}) } });
+const withKey = (url) => (key ? `${url}?key=${encodeURIComponent(key)}` : url);
+
+function addScene(text = "", terms = "") {
+  const div = document.createElement("div");
+  div.className = "scene";
+  div.innerHTML = `<label>Narration</label><textarea class="text"></textarea>
+    <div class="row"><div><label>Search terms (comma separated)</label><input class="terms"></div>
+    <div><label>Own video or image URL (optional)</label><input class="media" placeholder="https://..."></div></div>
+    <p><button type="button" class="remove">Remove</button></p>`;
+  div.querySelector(".text").value = text;
+  div.querySelector(".terms").value = terms;
+  div.querySelector(".remove").onclick = () => div.remove();
+  $("#scenes").append(div);
+}
+
+async function loadOptions() {
+  const [voices, tags] = await Promise.all([api("/api/voices/details").then((r) => r.json()), api("/api/music-tags").then((r) => r.json())]);
+  for (const v of voices) $("#voice").append(new Option(`${v.id} (${v.language})`, v.id));
+  for (const t of tags) $("#music").append(new Option(t, t));
+}
+
+async function refresh() {
+  const { videos } = await api("/api/short-videos").then((r) => r.json());
+  const list = $("#videos");
+  const seen = new Set();
+  for (const v of videos.slice().reverse()) {
+    seen.add(v.id);
+    let el = document.getElementById(`v-${v.id}`);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "video";
+      el.id = `v-${v.id}`;
+      list.prepend(el);
+    }
+    if (el.dataset.status === "ready" && v.status === "ready") continue;
+    el.dataset.status = v.status;
+    const pct = Math.round((v.progress ?? 0) * 100);
+    el.innerHTML = `<div class="meta"><code>${v.id}</code><span class="status-${v.status}">${v.status}${v.status === "processing" ? ` · ${v.stage ?? ""} ${pct}%` : ""}</span></div>
+      ${v.status === "processing" ? `<progress max="100" value="${pct}"></progress>` : ""}
+      ${v.status === "failed" ? `<div class="status-failed">${(v.error ?? "").replace(/</g, "&lt;")}</div>` : ""}
+      ${v.status === "ready" ? `<video controls preload="metadata" src="${withKey(`/api/short-video/${v.id}`)}"></video>
+        <div class="meta"><a href="${withKey(`/api/short-video/${v.id}`)}" download="${v.id}.mp4">Download</a><a href="${withKey(`/api/short-video/${v.id}/captions.srt`)}">Captions (.srt)</a><button data-del="${v.id}">Delete</button></div>` : ""}`;
+    el.querySelector("[data-del]")?.addEventListener("click", async () => {
+      await api(`/api/short-video/${v.id}`, { method: "DELETE" });
+      el.remove();
+    });
+  }
+  for (const el of [...list.children]) if (!seen.has(el.id.slice(2))) el.remove();
+}
+
+$("#add").onclick = () => addScene();
+$("#form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("#error").textContent = "";
+  const scenes = [...document.querySelectorAll(".scene")].map((s) => {
+    const media = s.querySelector(".media").value.trim();
+    const scene = { text: s.querySelector(".text").value, searchTerms: s.querySelector(".terms").value.split(",").map((t) => t.trim()).filter(Boolean) };
+    if (media) scene[/\.(jpe?g|png|webp|gif|bmp)(\?|$)/i.test(media) ? "image" : "video"] = media;
+    return scene;
+  });
+  const config = {
+    voice: $("#voice").value,
+    musicVolume: $("#musicVolume").value,
+    orientation: $("#orientation").value,
+    captionPosition: $("#captionPosition").value,
+    captionBackgroundColor: $("#color").value,
+    speed: Number($("#speed").value),
+    paddingBack: Number($("#padding").value),
+  };
+  if ($("#music").value) config.music = $("#music").value;
+  const res = await api("/api/short-video", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scenes, config }) });
+  const body = await res.json();
+  if (!res.ok) $("#error").textContent = body.message || body.error;
+  refresh();
+};
+
+addScene("Shortmill turns a few lines of text into a vertical video with word by word captions.", "typing, computer");
+addScene("Every scene gets its own voice line, stock footage and background music.", "city, night");
+loadOptions().catch((e) => ($("#error").textContent = String(e)));
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{
+  "name": "shortmill",
+  "version": "0.1.0",
+  "description": "Text in, captioned vertical video out. A maintained, drop-in successor to short-video-maker: same REST API and MCP tools, no Chrome, no Remotion, runs on Windows, speaks more than English.",
+  "keywords": [
+    "short video",
+    "shorts",
+    "reels",
+    "tiktok",
+    "youtube shorts",
+    "faceless video",
+    "mcp",
+    "model context protocol",
+    "n8n",
+    "text to video",
+    "kokoro",
+    "tts",
+    "ffmpeg",
+    "captions"
+  ],
+  "homepage": "https://github.com/AstralunaProject/shortmill#readme",
+  "bugs": {
+    "url": "https://github.com/AstralunaProject/shortmill/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AstralunaProject/shortmill.git"
+  },
+  "license": "MIT",
+  "author": "Overwind",
+  "type": "module",
+  "bin": {
+    "shortmill": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "assets",
+    "public"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/cli.js",
+    "dev": "tsx watch src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e:kokoro": "tsx scripts/e2e-kokoro.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "kokoro-js": "^1.2.1",
+    "phonemizer": "^1.2.1",
+    "zod": "^3.25.76"
+  },
+  "optionalDependencies": {
+    "ffmpeg-static": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,20 @@
+services:
+  shortmill:
+    image: ghcr.io/astralunaproject/shortmill:latest
+    build: .
+    ports:
+      - "3123:3123"
+    environment:
+      # optional: stock footage from Pexels (free key at https://www.pexels.com/api/)
+      PEXELS_API_KEY: ${PEXELS_API_KEY:-}
+      # optional: require this key on /api and /mcp
+      API_KEY: ${API_KEY:-}
+      LOG_LEVEL: info
+    volumes:
+      - shortmill-data:/data
+      # optional: your own clips, picked by file name when a scene's search terms match
+      # - ./my-clips:/clips:ro
+    restart: unless-stopped
+
+volumes:
+  shortmill-data:
