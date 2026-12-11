@@ -1,0 +1,35 @@
+name: Demo GIF
+
+# Run by hand (Actions tab -> Demo GIF -> Run workflow) to re-render the README demo
+# with the real Kokoro voice and commit it to docs/demo.gif.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng
+      - run: npm ci
+      - run: npm run e2e:kokoro
+        env:
+          SKIP_WHISPER: "1"
+      - name: commit the GIF
+        run: |
+          mkdir -p docs
+          cp out/demo.gif docs/demo.gif
+          git config user.name "Overwind"
+          git config user.email "78648264+AstralunaProject@users.noreply.github.com"
+          git add docs/demo.gif
+          if git diff --cached --quiet; then echo "demo.gif unchanged"; exit 0; fi
+          git commit -m "Update demo GIF"
+          git push
