@@ -115,7 +115,7 @@ export interface WordTiming {
 /** Same shape short-video-maker returned for validation errors. */
 export function formatZodError(error: z.ZodError): { message: string; missingFields: Record<string, string> } {
   const missingFields: Record<string, string> = {};
-  for (const issue of error.errors) missingFields[issue.path.join(".")] = issue.message;
+  for (const issue of error.issues) missingFields[issue.path.join(".")] = issue.message;
   const paths = Object.keys(missingFields);
   return { message: `Validation failed for ${paths.length} field(s): ${paths.join(", ")}`, missingFields };
 }
